@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ekip Canlı Takip</title>
+<style>
+:root{
+  --bg:#f4f5f8;--card:#fff;--fg:#1b2030;--muted:#6a7185;--line:#e3e6ee;
+  --accent:#f27a1a;--ok:#15803d;--ok-bg:#e8f7ee;--warn:#b45309;--warn-bg:#fff6df;--bad:#c62828;--bad-bg:#fdecec;
+  --call:#3b6fe0;--ready:#22a35a;--brk:#f27a1a;--meet:#6d5ce8;--bo:#a052d6;
+  color-scheme:light;
+  --f-ui:"Segoe UI",system-ui,-apple-system,sans-serif;--f-num:"Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#12141b;--card:#1b1e28;--fg:#e9ebf2;--muted:#9aa1b5;--line:#2b2f3d;
+  --ok:#5ad08a;--ok-bg:#163223;--warn:#f2b552;--warn-bg:#3a2c12;--bad:#ff7b7b;--bad-bg:#3d1b1b;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:14px;
+  padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left))}
+.wrap{max-width:760px;margin:0 auto;display:grid;gap:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.top h1{font:700 18px var(--f-num);margin:0}
+.fresh{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.live{background:var(--ok)}.dot.stale{background:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.queue{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
+.big{font:700 52px/1 var(--f-num)}
+.lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--line);color:var(--muted)}
+.pill.calm{background:var(--ok-bg);color:var(--ok)}.pill.busy{background:var(--warn-bg);color:var(--warn)}.pill.hot{background:var(--bad-bg);color:var(--bad)}
+.bar{display:flex;height:9px;border-radius:999px;overflow:hidden;background:var(--line);margin:8px 0 6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}.legend b{color:var(--fg)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat .v{font:700 20px var(--f-num);margin-top:2px}.stat .s{font-size:11px;color:var(--muted)}
+h2{font:600 14px var(--f-ui);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.att{display:grid;gap:6px}
+.att div{padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--fg);font-size:13px;border-left:3px solid var(--warn)}
+.att div.hot{background:var(--bad-bg);border-left-color:var(--bad)}
+.att b{display:block;font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:5px 12px;font:500 13px var(--f-ui);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.nm{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.sub{font-size:12px;color:var(--muted)}
+.st{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;display:inline-block;margin-top:3px}
+.st.call{background:rgba(59,111,224,.15);color:var(--call)}
+.st.ready{background:rgba(34,163,90,.15);color:var(--ready)}
+.st.brk{background:rgba(242,122,26,.15);color:var(--brk)}
+.st.over{background:var(--bad-bg);color:var(--bad)}
+.st.other{background:var(--line);color:var(--muted)}
+.st.idle{background:var(--bad-bg);color:var(--bad)}
+.idlerow{background:var(--bad-bg);border-radius:8px}
+.warnpin{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--bad);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:1px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:7px 12px;font:600 12px var(--f-ui);cursor:pointer;white-space:nowrap}
+.btn.danger{border-color:var(--bad);color:var(--bad)}.btn.confirm{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn:disabled{opacity:.5}
+.stsel{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:7px 10px;font:600 12px var(--f-ui);max-width:150px}
+.empty{color:var(--muted);font-size:13px;padding:8px 0}
+.iss{font-size:12px;color:var(--muted);margin-top:2px}
+.cmd{font-size:12px;display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.cmd:first-child{border-top:0}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+#login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.lcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 22px;width:100%;max-width:340px}
+.lcard h1{font:800 24px var(--f-num);color:var(--accent);margin:0 0 4px}
+.lcard p{color:var(--muted);margin:0 0 18px;font-size:13px}
+.lcard label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+.lcard input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--fg);font:inherit}
+.lcard .btn{width:100%;margin-top:18px;background:var(--accent);border-color:var(--accent);color:#fff;padding:12px;font-size:14px}
+.err{color:var(--bad);font-size:13px;margin-top:12px;min-height:18px}
+</style>
+</head>
+<body>
+<div id="login">
+  <form class="lcard" id="loginForm">
+    <h1>trendyol</h1>
+    <p>Ekip Canlı Takip · Şirket İçi</p>
+    <label for="em">E-posta</label>
+    <input id="em" type="email" autocomplete="username" required>
+    <label for="pw">Şifre</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">Giriş yap</button>
+    <div class="err" id="lerr"></div>
+  </form>
+</div>
+
+<div class="wrap" hidden id="app">
+  <div class="top">
+    <h1>Ekip Canlı Takip</h1>
+    <div class="fresh"><span class="dot" id="dot"></span><span id="fresh">Yükleniyor…</span>
+      <button class="btn" id="logoutBtn" style="padding:4px 8px">Çıkış</button></div>
+  </div>
+  <div class="card queue">
+    <div><div class="lbl">Kuyrukta bekleyen</div><div class="big" id="waiting">–</div><span class="pill" id="level">–</span></div>
+    <div style="min-width:0"><div class="lbl" id="teamLbl">Ekip şu an</div><div class="bar" id="bar"></div><div class="legend" id="legend"></div></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="lbl">SL 20</div><div class="v" id="sl">–</div></div>
+    <div class="stat"><div class="lbl">Çağrı (bize ait)</div><div class="v" id="inc">–</div><div class="s" id="ans"></div></div>
+    <div class="stat"><div class="lbl">Terk</div><div class="v" id="abd">–</div><div class="s" id="abdp"></div></div>
+    <div class="stat"><div class="lbl">ACHT</div><div class="v" id="acht">–</div></div>
+    <div class="stat"><div class="lbl">En uzun bekleme</div><div class="v" id="lw">–</div></div>
+  </div>
+  <div class="card"><h2>Dikkat gerektirenler <span class="pill" id="attN">0</span></h2><div class="att" id="att"></div></div>
+  <div class="card"><h2>Temsilciler <span class="sub" id="cnt"></span></h2>
+    <div class="chips" id="tls"></div><div id="list" style="margin-top:8px"></div></div>
+  <div class="card"><h2>Bugün vardiya &amp; mola</h2><div id="today"></div></div>
+  <div class="card"><h2>Son komutlar</h2><div id="cmds"></div></div>
+</div>
+
+<script>
+const SB_URL="https://inyvyfhqijynrfohkshc.supabase.co";
+const SB_KEY="sb_publishable_KE75aJ0rysOZttgdOLHbYg_a_vfqHZy";
+const STATUSES=["Görüşmede","Hazır","Kahve Molası","Yemek Molası","Toplantı","Backoffice","Çevrimdışı","Logout"];
+const BREAK_MIN={"Kahve Molası":10,"Mola":10,"Yemek Molası":30},GRACE=2;
+const $=(id)=>document.getElementById(id);
+const esc=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=(v)=>{const x=parseFloat(String(v??"").replace("%","").replace(",","."));return isNaN(x)?null:x;};
+const secs=(v)=>{const p=String(v||"").split(":").map(Number);return p.length>=2&&!p.some(isNaN)?p.reduce((a,b)=>a*60+b,0):null;};
+const dur=(s)=>s==null?"–":s>=60?`${Math.floor(s/60)} dk${s%60?" "+(s%60)+" sn":""}`:`${s} sn`;
+const fmt=(v)=>v==null?"–":Number(v).toLocaleString("tr-TR");
+const limOf=(a)=>a.status==="Yemek Molası"?30:(/Mola/.test(a.status)?(a.molaLimit||10):null);
+let TL="";try{TL=localStorage.getItem("tl")||"";}catch{}
+let tok=null,live=null,today=null,cmds=[];
+
+// ---------- Supabase ----------
+async function sbLogin(email,password){
+  const r=await fetch(`${SB_URL}/auth/v1/token?grant_type=password`,{method:"POST",
+    headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+  const d=await r.json();
+  if(!r.ok) throw new Error(d.error_description||d.msg||d.error||"Giriş başarısız");
+  tok=d.access_token; try{localStorage.setItem("sb_rt",d.refresh_token);}catch{}
+  return true;
+}
+async function sbRefresh(){
+  let rt;try{rt=localStorage.getItem("sb_rt");}catch{} if(!rt) return false;
+  const r=await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`,{method:"POST",
+    headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:rt})});
+  if(!r.ok){try{localStorage.removeItem("sb_rt");}catch{};return false;}
+  const d=await r.json();tok=d.access_token;try{localStorage.setItem("sb_rt",d.refresh_token);}catch{}return true;
+}
+async function sb(path,opts={}){
+  const run=()=>fetch(`${SB_URL}/rest/v1/${path}`,{...opts,headers:{apikey:SB_KEY,Authorization:`Bearer ${tok}`,"Content-Type":"application/json",...(opts.headers||{})}});
+  let r=await run();
+  if(r.status===401&&await sbRefresh()) r=await run();
+  return r;
+}
+
+// ---------- veri döngüsü ----------
+async function tick(){
+  try{
+    const [lv,cm]=await Promise.all([
+      sb("live?select=id,data,updated_at"),
+      sb("commands?select=*&order=created_at.desc&limit=20"),
+    ]);
+    if(lv.ok){const rows=await lv.json();const now=rows.find(r=>r.id==="now"),td=rows.find(r=>r.id==="today");
+      live=now?{...now.data,_ts:new Date(now.updated_at).getTime()}:null; today=td?td.data:null;}
+    if(cm.ok) cmds=await cm.json();
+    render();
+  }catch(e){/* ağ hatası, sonraki turda tekrar */}
+}
+
+function render(){
+  const fresh=live?Math.round((Date.now()-(live._ts||0))/60000):null;
+  $("fresh").textContent=live?(fresh<=0?"Az önce":`${fresh} dk önce`):"Veri yok";
+  $("dot").className="dot "+(live?(fresh<=3?"live":"stale"):"");
+  if(!live){$("att").innerHTML='<div style="background:none;border:0;padding:0;color:var(--muted)">Bilgisayarda eklenti ve sunucu açıkken veriler gelir.</div>';return;}
+  const s=live.summary||{},agents=live.agents||[];
+  const w=num(s.waiting);
+  $("waiting").textContent=w??"–";
+  const lv=w==null?["–",""]:w===0?["Sakin","calm"]:w<=3?["Hareketli","busy"]:["Yoğun","hot"];
+  $("level").textContent=lv[0];$("level").className="pill "+lv[1];
+  const g={"Görüşmede":0,"Hazır":0,"Mola":0,"Toplantı":0,"Backoffice":0};
+  agents.forEach(a=>{const k=/Mola/.test(a.status)?"Mola":a.status;if(k in g)g[k]++;});
+  const online=Object.values(g).reduce((a,b)=>a+b,0);
+  const col={"Görüşmede":"var(--call)","Hazır":"var(--ready)","Mola":"var(--brk)","Toplantı":"var(--meet)","Backoffice":"var(--bo)"};
+  $("teamLbl").textContent=`Ekip şu an · oturumda ${online}`;
+  $("bar").innerHTML=Object.keys(g).filter(k=>g[k]).map(k=>`<span style="flex:${g[k]};background:${col[k]}"></span>`).join("");
+  $("legend").innerHTML=Object.keys(g).filter(k=>g[k]).map(k=>`<span><i style="background:${col[k]}"></i>${k} <b>${g[k]}</b></span>`).join("");
+  const inc=num(s.incoming),abd=num(s.abandoned),ans=num(s.answeredQ);
+  $("sl").textContent=s.sl20New?"%"+String(s.sl20New).replace("%",""):"–";
+  $("inc").textContent=fmt(ans!=null?ans:inc);$("ans").textContent="";
+  $("abd").textContent=fmt(abd);$("abdp").textContent=inc&&abd!=null?`gelenin %${(abd/inc*100).toFixed(1)}`:"";
+  $("acht").textContent=dur(secs(s.acht));
+  $("lw").textContent=s.longestWait&&s.longestWait!=="-"?dur(secs(s.longestWait)):"–";
+  const tlOk=(a)=>!TL||a.tl===TL;
+  const items=[];
+  if(w>0)items.push(["hot","Kuyrukta bekleyen",`${w} çağrı bekliyor${g["Hazır"]===0?" · hazır temsilci yok":""}`]);
+  const over=agents.filter(a=>tlOk(a)&&limOf(a)&&secs(a.statusDuration)>(limOf(a)+GRACE)*60);
+  if(over.length)items.push(["hot","Mola aşımı",over.map(a=>`${a.name} (${Math.floor(secs(a.statusDuration)/60)} dk)`).join(", ")]);
+  if(inc&&abd!=null&&abd/inc>=.05)items.push(["","Terk oranı yüksek",`Gelenin %${(abd/inc*100).toFixed(1)}'i terk edildi`]);
+  const sl=num(s.sl20New);if(sl!=null&&sl<80)items.push(["","SL düşük",`SL 20 şu an %${sl}`]);
+  if(today){const tp=(today.people||[]).filter(tlOk);
+    const ab=tp.filter(p=>p.state==="absent"),lt=tp.filter(p=>p.state==="late"),lf=tp.filter(p=>p.left);
+    if(lf.length)items.push(["","Mesaiden ayrılan",lf.map(p=>p.name).join(", ")]);
+    if(ab.length)items.push(["","Giriş yapmayan",ab.map(p=>p.name).join(", ")]);
+    if(lt.length)items.push(["","Geç kalan",lt.map(p=>`${p.name} (${p.lateMin} dk)`).join(", ")]);}
+  $("attN").textContent=items.length;
+  $("att").innerHTML=items.length?items.map(([c,t,d])=>`<div class="${c}"><b>${esc(t)}</b>${esc(d)}</div>`).join(""):`<div style="background:none;border:0;padding:0;color:var(--muted)">Şu an dikkat gerektiren durum yok.</div>`;
+  const leads=[...new Set(agents.map(a=>a.tl).filter(Boolean))].sort();
+  $("tls").innerHTML=["",...leads].map(l=>`<button class="chip" data-tl="${esc(l)}" aria-pressed="${l===TL}">${esc(l||"Tümü")}</button>`).join("");
+  // Kuyrukta bekleyen varken "Hazır"da bekleyip çağrı almayanlar öne çıkar
+  const idle=(a)=>w>0&&a.status==="Hazır";
+  const ord=(a)=>idle(a)?-1:limOf(a)&&secs(a.statusDuration)>(limOf(a)+GRACE)*60?0:/Mola/.test(a.status)?1:a.status==="Hazır"?2:a.status==="Görüşmede"?3:4;
+  const shown=agents.filter(a=>tlOk(a)&&!/Çevrimdışı|Logout/.test(a.status)).sort((a,b)=>ord(a)-ord(b)||a.name.localeCompare(b.name,"tr"));
+  $("cnt").textContent=`${shown.length} oturumda`;
+  const sv5=(a)=>{const n=num(a.survey);return n&&n>0?(n/20).toFixed(1):null;};
+  $("list").innerHTML=shown.length?shown.map(a=>{
+    const sec=secs(a.statusDuration),over=limOf(a)&&sec>(limOf(a)+GRACE)*60;
+    const idl=idle(a);
+    const cls=idl?"idle":over?"over":a.status==="Görüşmede"?"call":a.status==="Hazır"?"ready":/Mola/.test(a.status)?"brk":"other";
+    const pend=cmds.find(c=>c.agent_id===a.id&&(c.state==="pending"||c.state==="running"));
+    const ctrl=pend?`<span class="sub">Gönderildi…</span>`:`<select class="stsel" data-id="${esc(a.id)}" data-name="${esc(a.name)}"><option value="">Değiştir…</option>${STATUSES.filter(x=>x!==a.status).map(x=>`<option>${x}</option>`).join("")}</select>`;
+    const met=[a.answered!=null&&a.answered!==""?`${esc(a.answered)} çağrı`:"",sv5(a)?`anket ${sv5(a)}`:"",a.acht&&a.acht!=="00:00:00"?`ACHT ${esc(a.acht)}`:""].filter(Boolean).join(" · ");
+    return `<div class="row ${idl?"idlerow":""}"><div style="min-width:0"><div class="nm">${esc(a.name)}${idl?' <span class="warnpin">kuyruk varken boşta</span>':""}</div><span class="st ${cls}">${esc(a.status)} · ${dur(sec)}</span>${a.tl?` <span class="sub">${esc(a.tl)}</span>`:""}${met?`<div class="sub">${met}</div>`:""}</div>${ctrl}</div>`;
+  }).join(""):`<div class="empty">Oturumda temsilci yok.</div>`;
+  if(today){const tp=(today.people||[]).filter(tlOk).filter(p=>p.issues&&p.issues.length);
+    $("today").innerHTML=tp.length?tp.map(p=>`<div class="row" style="grid-template-columns:1fr"><div><div class="nm">${esc(p.name)} <span class="sub">${esc(p.shift||"")}</span></div><div class="iss">${(p.issues||[]).map(esc).join(" · ")}</div></div></div>`).join(""):`<div class="empty">Bugün tespit yok.</div>`;}
+  else $("today").innerHTML=`<div class="empty">Özet bekleniyor.</div>`;
+  $("cmds").innerHTML=cmds.length?cmds.slice(0,8).map(c=>`<div class="cmd"><span>${esc(c.name)} → ${esc(c.action)}</span><span class="${c.state==="done"?"ok":c.state==="error"?"bad":"warn"}">${c.state==="done"?"✓ Yapıldı":c.state==="error"?"Olmadı: "+esc(c.result||""):"Bekliyor"}</span></div>`).join(""):`<div class="empty">Henüz komut yok.</div>`;
+}
+
+document.addEventListener("click",(e)=>{
+  const chip=e.target.closest("[data-tl]");
+  if(chip){TL=chip.dataset.tl;try{localStorage.setItem("tl",TL);}catch{}render();}
+});
+document.addEventListener("change",async(e)=>{
+  const sel=e.target.closest(".stsel");
+  if(!sel||!sel.value) return;
+  const id=sel.dataset.id,name=sel.dataset.name,act=sel.value;
+  if(!confirm(`${name} → "${act}" yapılsın mı?`)){sel.value="";return;}
+  try{await sb("commands",{method:"POST",body:JSON.stringify([{agent_id:id,name,action:act}])});}catch{}
+  tick();
+});
+$("logoutBtn").addEventListener("click",()=>{try{localStorage.removeItem("sb_rt");}catch{}location.reload();});
+
+$("loginForm").addEventListener("submit",async(e)=>{
+  e.preventDefault();$("lerr").textContent="";
+  try{await sbLogin($("em").value.trim(),$("pw").value);start();}
+  catch(err){$("lerr").textContent=err.message;}
+});
+
+function start(){
+  $("login").hidden=true;$("app").hidden=false;
+  tick();setInterval(tick,6000);
+}
+(async()=>{ if(await sbRefresh()) start(); })();
+</script>
+</body>
+</html>
